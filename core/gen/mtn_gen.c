@@ -347,6 +347,32 @@ static void build_drums_pattern(mtn_scene_t *sc, uint8_t len, mtn_style_t style,
         sc->drums[s].accent_mask = acc;
         sc->drums[s].micro = micro;
     }
+    /* 4-Bar Musical Drum Evolution: Bar-2 subtle ghost pickup + Bar-4 dynamic turnaround fill! */
+    {
+        uint8_t fill_type = (uint8_t)(mtn_rng_next(rng) % 4u);
+        /* Bar 2 (steps 16..31) subtle answer ghost */
+        if (sc->drums[30].mask == 0u && mtn_rng_unif(rng) < (0.55f + 0.30f * c)) {
+            sc->drums[30].mask |= MTN_DRUM_BIT_RIM;
+            sc->drums[30].vel = 66u;
+        }
+        /* Bar 4 (steps 60..63) dynamic turnaround fill with ascending velocity ramp! */
+        if (fill_type == 0u) {
+            sc->drums[61].mask |= MTN_DRUM_BIT_SNARE; sc->drums[61].vel = 72u;
+            sc->drums[62].mask |= MTN_DRUM_BIT_SNARE; sc->drums[62].vel = 94u;
+            sc->drums[63].mask |= (MTN_DRUM_BIT_SNARE | MTN_DRUM_BIT_CLAP); sc->drums[63].vel = 116u;
+        } else if (fill_type == 1u) {
+            sc->drums[60].mask |= MTN_DRUM_BIT_RIM; sc->drums[60].vel = 84u;
+            sc->drums[62].mask |= MTN_DRUM_BIT_CLAP; sc->drums[62].vel = 104u;
+            sc->drums[63].mask |= MTN_DRUM_BIT_OH; sc->drums[63].vel = 92u;
+        } else if (fill_type == 2u) {
+            sc->drums[62].mask |= MTN_DRUM_BIT_KICK; sc->drums[62].vel = 96u;
+            sc->drums[63].mask |= MTN_DRUM_BIT_RIM; sc->drums[63].vel = 108u;
+        } else {
+            sc->drums[61].mask |= MTN_DRUM_BIT_CH; sc->drums[61].vel = 76u;
+            sc->drums[62].mask |= MTN_DRUM_BIT_OH; sc->drums[62].vel = 98u;
+            sc->drums[63].mask |= MTN_DRUM_BIT_SNARE; sc->drums[63].vel = 112u;
+        }
+    }
     (void)len;
 }
 
@@ -497,8 +523,9 @@ void mtn_gen_full_beat(mtn_project_t *proj, uint32_t *rng)
         { MTN_KIT_RAGGA_DUB,    MTN_BASS_DUB_ROUND,    MTN_MID_DUB_ORGAN, MTN_HI_RAGGA_STAB    }
     };
     for (uint8_t t = 0u; t < MTN_NUM_TRACKS; ++t) {
-        uint8_t p_id = k_style_presets[st][t];
-        if (c > 0.65f && mtn_rng_unif(rng) < (c - 0.5f)) {
+        uint8_t bank_off = (uint8_t)((mtn_rng_next(rng) % 3u) * 6u);
+        uint8_t p_id = (uint8_t)((k_style_presets[st][t] + bank_off) % MTN_NUM_PRESETS);
+        if (c > 0.45f && mtn_rng_unif(rng) < (c - 0.25f)) {
             p_id = (uint8_t)(mtn_rng_next(rng) % MTN_NUM_PRESETS);
         }
         proj->tracks[t].preset = p_id;

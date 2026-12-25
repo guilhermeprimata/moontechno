@@ -72,6 +72,7 @@ typedef struct {
     float         ph1, ph2, ph_sub, lfo_ph;
     float         pitch_env;
     float         pitch_mul;
+    float         fm_ph, fm_env, fm_mul, fb_prev; /* DX7 Solid/Lately Bass FM op */
     float         vel;
     mtn_adsr_t    amp_env;
     mtn_adsr_t    flt_env;
@@ -96,6 +97,7 @@ typedef struct {
     float      vel;
     float      ph1, ph2, ph3, mod_ph;
     float      tine_env;
+    float      fb_prev; /* DX7 operator self-feedback */
     mtn_adsr_t amp_env;
     mtn_adsr_t flt_env;
     mtn_svf_t  flt;
@@ -124,6 +126,7 @@ typedef struct {
     float      target_hz;
     float      vel;
     float      ph1, ph2, mod_ph;
+    float      hi_fb_prev, hi_tine_env, op3_ph; /* DX7 2-pair FM & self-feedback */
     mtn_adsr_t amp_env;
     mtn_adsr_t flt_env;
     mtn_svf_t  flt;

@@ -298,8 +298,8 @@ void mtn_mixer_fx_process(mtn_mixer_fx_t *m,
         if (m->comp_env > 0.65f) {
             glue_g = mtn_clampf(1.0f - (m->comp_env - 0.65f) * 0.52f, 0.55f, 1.0f);
         }
-        sum_l *= glue_g * 1.32f;
-        sum_r *= glue_g * 1.32f;
+        sum_l *= glue_g * 1.15f;
+        sum_r *= glue_g * 1.15f;
 
         /* Brickwall limiter (strict ceiling <= 0.985, zero NaN/Inf) */
         sum_l = mtn_sanitize(mtn_soft_clip(sum_l));

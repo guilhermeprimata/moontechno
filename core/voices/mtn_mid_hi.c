@@ -56,6 +56,7 @@ static void mid_trigger_single(mtn_mid_t *m, uint8_t note, uint8_t vel, const mt
     v->hz = mtn_midi_to_hz((float)note);
     v->vel = mtn_clampf((float)vel * (1.0f / 127.0f), 0.15f, 1.0f);
     v->tine_env = 1.0f;
+    v->fb_prev = 0.0f;
 
     float atk = 0.005f, dec = 0.45f, sus = 0.45f, rel = 0.25f;
     switch (pr) {
@@ -179,7 +180,9 @@ void mtn_mid_process(mtn_mid_t *m, const mtn_track_cfg_t *cfg, float *out_l, flo
                 v->mod_ph += dt * ratio; if (v->mod_ph >= 1.0f) v->mod_ph -= 1.0f;
                 float key_scale = mtn_clampf(1.0f - dt * 5.0f, 0.20f, 1.0f);
                 float idx = (0.45f + 1.65f * col_n) * (0.18f + 0.82f * v->tine_env) * key_scale;
-                float pm = v->ph1 + idx * mtn_sin_phase(v->mod_ph);
+                float mp = v->mod_ph + 0.28f * v->fb_prev; mp -= (float)(int)mp; if (mp < 0.0f) mp += 1.0f;
+                float ms = mtn_sin_phase(mp); v->fb_prev = 0.5f * (v->fb_prev + ms);
+                float pm = v->ph1 + idx * ms;
                 pm -= (float)(int)pm; if (pm < 0.0f) pm += 1.0f;
                 s = mtn_sin_phase(pm) * 0.78f + (2.0f * v->ph1 - 1.0f) * 0.22f;
                 v->tine_env *= tine_mul;
@@ -201,13 +204,16 @@ void mtn_mid_process(mtn_mid_t *m, const mtn_track_cfg_t *cfg, float *out_l, flo
                 s = 0.52f * mtn_sin_phase(v->ph1) + 0.30f * mtn_sin_phase(v->ph2) + 0.18f * mtn_sin_phase(v->ph3);
                 break;
             }
-            default: { /* MTN_MID_DUSTY_PLUCK */
-                float wow = 1.0f + 0.004f * mod_n * lfo;
-                v->ph1 += dt * wow; if (v->ph1 >= 1.0f) v->ph1 -= 1.0f;
-                v->ph2 += dt * wow * 1.003f; if (v->ph2 >= 1.0f) v->ph2 -= 1.0f;
-                float tri = 4.0f * (v->ph1 < 0.5f ? v->ph1 : (1.0f - v->ph1)) - 1.0f;
-                float saw = 2.0f * v->ph2 - 1.0f;
-                s = 0.55f * tri + 0.45f * saw;
+            default: { /* DX7 CLAV / FM PLUCK (1:3 modulator w/ self-feedback + fast bite!) */
+                v->ph1 += dt; if (v->ph1 >= 1.0f) v->ph1 -= 1.0f;
+                v->mod_ph += dt * 3.0f; if (v->mod_ph >= 1.0f) v->mod_ph -= 1.0f;
+                float mp = v->mod_ph + 0.30f * v->fb_prev; mp -= (float)(int)mp; if (mp < 0.0f) mp += 1.0f;
+                float ms = mtn_sin_phase(mp); v->fb_prev = 0.5f * (v->fb_prev + ms);
+                float ks = mtn_clampf(1.0f - dt * 11.0f, 0.12f, 1.0f);
+                float idx = (0.30f + 0.72f * col_n) * v->tine_env * v->vel * ks;
+                float cp = v->ph1 + idx * ms; cp -= (float)(int)cp; if (cp < 0.0f) cp += 1.0f;
+                s = mtn_sin_phase(cp);
+                v->tine_env *= tine_mul;
                 break;
             }
             }
@@ -397,7 +403,9 @@ void mtn_hi_process(mtn_hi_t *h, const mtn_track_cfg_t *cfg, float *out_l, float
                 v->mod_ph += dt * 3.51f; if (v->mod_ph >= 1.0f) v->mod_ph -= 1.0f;
                 float ks = mtn_clampf(1.0f - dt * 6.0f, 0.12f, 1.0f);
                 float idx = (0.22f + 0.55f * air_n) * fenv * ks;
-                float pm = v->ph1 + idx * mtn_sin_phase(v->mod_ph);
+                float mp = v->mod_ph + 0.28f * v->hi_fb_prev; mp -= (float)(int)mp; if (mp < 0.0f) mp += 1.0f;
+                float ms = mtn_sin_phase(mp); v->hi_fb_prev = 0.5f * (v->hi_fb_prev + ms);
+                float pm = v->ph1 + idx * ms;
                 pm -= (float)(int)pm; if (pm < 0.0f) pm += 1.0f;
                 s = mtn_sin_phase(pm);
                 break;
@@ -407,7 +415,9 @@ void mtn_hi_process(mtn_hi_t *h, const mtn_track_cfg_t *cfg, float *out_l, float
                 v->mod_ph += dt * 2.01f; if (v->mod_ph >= 1.0f) v->mod_ph -= 1.0f;
                 float ks = mtn_clampf(1.0f - dt * 5.0f, 0.15f, 1.0f);
                 float idx = (0.18f + 0.45f * air_n) * fenv * ks;
-                float pm = v->ph1 + idx * mtn_sin_phase(v->mod_ph);
+                float mp = v->mod_ph + 0.28f * v->hi_fb_prev; mp -= (float)(int)mp; if (mp < 0.0f) mp += 1.0f;
+                float ms = mtn_sin_phase(mp); v->hi_fb_prev = 0.5f * (v->hi_fb_prev + ms);
+                float pm = v->ph1 + idx * ms;
                 pm -= (float)(int)pm; if (pm < 0.0f) pm += 1.0f;
                 s = mtn_sin_phase(pm);
                 break;
