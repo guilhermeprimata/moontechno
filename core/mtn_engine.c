@@ -8,21 +8,21 @@ void mtn_project_init_default(mtn_project_t *proj)
     memset(proj, 0, sizeof(*proj));
     proj->magic        = MTN_PROJECT_MAGIC;
     proj->version      = MTN_FORMAT_VERSION;
-    proj->bpm          = 94u; /* Iconic 94 BPM West Coast Hip-Hop pocket */
-    proj->swing        = 56u; /* Subtle MPC groove */
-    proj->chaos        = 35u; /* Creative sweet spot */
-    proj->style        = MTN_STYLE_WESTCOAST;
-    proj->root_pc      = 2u;  /* D Dorian / Minor */
-    proj->scale        = MTN_SCALE_DORIAN;
+    proj->bpm          = 135u; /* Iconic Berlin 909 Hypnotic Techno tempo */
+    proj->swing        = 50u;  /* Tight machine grid */
+    proj->chaos        = 35u;  /* Creative sweet spot */
+    proj->style        = MTN_STYLE_WESTCOAST; /* Slot 0 = BERLIN 909 */
+    proj->root_pc      = 5u;   /* F Phrygian (research baseline) */
+    proj->scale        = MTN_SCALE_PHRYGIAN;
     proj->active_scene = 0u;
     proj->auto_mode    = 0u;
-    proj->sidechain    = 38u;
-    proj->rng_seed     = 0x19940913u;
+    proj->sidechain    = 52u;
+    proj->rng_seed     = 0x9090135u;
 
-    /* Track defaults: 16 steps, balanced punchy mix */
-    static const uint8_t k_def_vol[MTN_NUM_TRACKS] = { 92u, 88u, 76u, 72u };
+    /* Track defaults: 16 steps, punchy Techno club balance */
+    static const uint8_t k_def_vol[MTN_NUM_TRACKS] = { 94u, 90u, 76u, 70u };
     static const uint8_t k_def_pr[MTN_NUM_TRACKS]  = {
-        MTN_KIT_WESTCOAST_94, MTN_BASS_WEST_MOOG, MTN_MID_BARK_TINE, MTN_HI_GFUNK_WHISTLE
+        MTN_KIT_BOOMBAP_12B, MTN_BASS_WEST_MOOG, MTN_MID_BARK_TINE, MTN_HI_DARK_BELL
     };
     for (uint8_t t = 0u; t < MTN_NUM_TRACKS; ++t) {
         proj->tracks[t].preset = k_def_pr[t];
@@ -46,21 +46,21 @@ void mtn_project_init_default(mtn_project_t *proj)
     proj->fx.sat_color  = 68u;
     proj->fx.sat_mix    = 18u;  /* Subtle Hip-Hop warmth */
 
-    proj->fx.dly_div    = 1u;   /* 1/8 note */
-    proj->fx.dly_fb     = 32u;
-    proj->fx.dly_tone   = 55u;
-    proj->fx.dly_mix    = 0u;   /* Auto-bypass OFF until dialed in */
+    proj->fx.dly_div    = 2u;   /* 3/16 hypnotic techno dotted echo */
+    proj->fx.dly_fb     = 42u;
+    proj->fx.dly_tone   = 52u;
+    proj->fx.dly_mix    = 14u;  /* Subtle warehouse space */
 
-    proj->fx.rev_decay  = 46u;
-    proj->fx.rev_damp   = 58u;
-    proj->fx.rev_size   = 50u;
-    proj->fx.rev_mix    = 14u;  /* Light studio room glue */
+    proj->fx.rev_decay  = 54u;
+    proj->fx.rev_damp   = 52u;
+    proj->fx.rev_size   = 62u;
+    proj->fx.rev_mix    = 16u;  /* Dark concrete room */
 
-    /* Populate initial West Coast 90s Hip-Hop showcase groove */
+    /* Populate initial Berlin 909 Techno showcase groove */
     uint32_t seed = proj->rng_seed;
     mtn_gen_full_beat(proj, &seed);
-    proj->bpm = 94u;
-    proj->swing = 56u;
+    proj->bpm = 135u;
+    proj->swing = 50u;
     proj->rng_seed = seed;
 }
 
@@ -175,16 +175,15 @@ void mtn_engine_process(mtn_engine_t *eng, float *out_lr, uint32_t frames)
         uint32_t chunk = frames - done;
         if (chunk > MTN_MAX_BLOCK_FRAMES) chunk = MTN_MAX_BLOCK_FRAMES;
 
-        /* Sub-block sample-accurate stepping: split chunk cleanly at next sequencer step edge! */
+        /* Sub-block sample-accurate stepping: split at next step OR pending microtiming/roll edge! */
         uint32_t sub = chunk;
         if (eng->seq.playing) {
             if (eng->seq.sample_in_step == 0u) {
-                /* Fire step right now at sample 0 of this sub-block */
                 mtn_seq_tick_sample(&eng->seq, &eng->project, &eng->drums, &eng->bass, &eng->mid, &eng->hi, &eng->rng);
                 uint32_t rem = (eng->seq.cur_step_len_samples > eng->seq.sample_in_step)
                                ? (eng->seq.cur_step_len_samples - eng->seq.sample_in_step) : 1u;
+                if (eng->seq.pend_drum_rem > 0u && eng->seq.pend_drum_rem < rem) rem = eng->seq.pend_drum_rem;
                 if (sub > rem) sub = rem;
-                /* Advance remaining (sub - 1) samples in step counter */
                 eng->seq.sample_in_step += (sub - 1u);
                 if (eng->seq.sample_in_step >= eng->seq.cur_step_len_samples) {
                     eng->seq.sample_in_step = 0u;
@@ -192,6 +191,7 @@ void mtn_engine_process(mtn_engine_t *eng, float *out_lr, uint32_t frames)
             } else {
                 uint32_t rem = (eng->seq.cur_step_len_samples > eng->seq.sample_in_step)
                                ? (eng->seq.cur_step_len_samples - eng->seq.sample_in_step) : 1u;
+                if (eng->seq.pend_drum_rem > 0u && eng->seq.pend_drum_rem < rem) rem = eng->seq.pend_drum_rem;
                 if (sub > rem) sub = rem;
                 eng->seq.sample_in_step += sub;
                 if (eng->seq.sample_in_step >= eng->seq.cur_step_len_samples) {
@@ -222,6 +222,9 @@ void mtn_engine_process(mtn_engine_t *eng, float *out_lr, uint32_t frames)
 
         mtn_mixer_fx_process(&eng->mixer, &eng->project, in_l, in_r,
                              eng->drums.kick_env_out, &out_lr[done * 2u], sub);
+        if (eng->seq.playing) {
+            mtn_seq_advance_pending(&eng->seq, &eng->project, &eng->drums, sub);
+        }
         done += sub;
     }
 }

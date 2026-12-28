@@ -46,9 +46,17 @@ typedef struct {
     float         rev_b3[MTN_REV_D3];
     uint16_t      rev_i0, rev_i1, rev_i2, rev_i3;
     float         rev_lp[4];
+    mtn_onepole_t rev_hp_l, rev_hp_r;
     uint8_t       rev_decim;
     float         rev_last_l, rev_last_r;
     float         rev_mix_sm;
+
+    /* Research-backed Techno Mixing DSP: Mono Sub (<150 Hz) + Sub-Rumble + 150-400 Hz Clarity */
+    mtn_onepole_t sub_mono_hp;
+    mtn_onepole_t rumble_lp;
+    mtn_onepole_t mud_lp_l, mud_lp_r;
+    mtn_onepole_t mud_hp_l, mud_hp_r;
+    float         rumble_env;
 
     /* Master Bus Glue & Limiter */
     float         comp_env;
