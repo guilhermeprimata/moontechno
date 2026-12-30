@@ -6,5 +6,7 @@
     "groovebox"
   ],
   "play": "https://audiotech.projetoprimata.com/moontechno/",
-  "verify": "hub-7aacb78f"
+  "verify": "hub-7aacb78f",
+  "image": "docs/card.png",
+  "color": "#FF3355"
 }
